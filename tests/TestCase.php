@@ -68,6 +68,42 @@ abstract class TestCase extends BaseTestCase
     }
 
     /**
+     * Create the `ai_usage_events` table.
+     *
+     * @since 1.2.1
+     *
+     * @return void
+     */
+    protected function createUsageTable(): void
+    {
+        foreach ( glob( __DIR__ . '/../database/migrations/*.php' ) as $migration ) {
+            if ( ! \Illuminate\Support\Facades\Schema::hasTable( 'ai_usage_events' ) ) {
+                ( require $migration )->up();
+            }
+        }
+    }
+
+    /**
+     * Define the AI admin ability and sign in as a user who has it, or not.
+     *
+     * @since 1.2.1
+     *
+     * @param  bool  $allowed  Whether the user has the ability.
+     *
+     * @return void
+     */
+    protected function signInAsAiAdmin( bool $allowed = true ): void
+    {
+        \Illuminate\Support\Facades\Gate::define( 'manage_ai_settings', fn ( $user ): bool => (bool) $user->is_admin );
+
+        $user           = new \Illuminate\Foundation\Auth\User();
+        $user->id       = 1;
+        $user->is_admin = $allowed;
+
+        $this->actingAs( $user );
+    }
+
+    /**
      * Empty the feature registry so a test can register only what it needs.
      *
      * `AiServiceProvider::boot()` auto-registers the package's own

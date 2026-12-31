@@ -14,6 +14,7 @@ declare( strict_types=1 );
 namespace ArtisanPackUI\Ai\Livewire\Admin;
 
 use ArtisanPackUI\Ai\Contracts\FeatureRegistry;
+use ArtisanPackUI\Ai\Livewire\Concerns\AuthorizesAiAdmin;
 use ArtisanPackUI\Ai\Registry\FeatureDefinition;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Computed;
@@ -36,6 +37,8 @@ use Livewire\Component;
  */
 class FeatureToggles extends Component
 {
+    use AuthorizesAiAdmin;
+
     /**
      * Live search filter matched against feature key, label, and package.
      *

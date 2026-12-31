@@ -16,6 +16,7 @@ namespace ArtisanPackUI\Ai\Livewire\Admin;
 use ArtisanPackUI\Ai\Contracts\FeatureRegistry;
 use ArtisanPackUI\Ai\Credentials\Credentials;
 use ArtisanPackUI\Ai\Credentials\SettingsCredentialStore;
+use ArtisanPackUI\Ai\Livewire\Concerns\AuthorizesAiAdmin;
 use ArtisanPackUI\Ai\Registry\FeatureDefinition;
 use ArtisanPackUI\Ai\Support\ConnectionTester;
 use ArtisanPackUI\Ai\Support\FeatureSettings;
@@ -40,6 +41,8 @@ use Livewire\Component;
  */
 class AiSettings extends Component
 {
+    use AuthorizesAiAdmin;
+
     /**
      * Selected provider slug.
      *

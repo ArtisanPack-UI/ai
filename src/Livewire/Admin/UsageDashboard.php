@@ -13,6 +13,7 @@ declare( strict_types=1 );
 
 namespace ArtisanPackUI\Ai\Livewire\Admin;
 
+use ArtisanPackUI\Ai\Livewire\Concerns\AuthorizesAiAdmin;
 use ArtisanPackUI\Ai\Repositories\AiUsageRepository;
 use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Contracts\View\View;
@@ -37,6 +38,8 @@ use Livewire\Component;
  */
 class UsageDashboard extends Component
 {
+    use AuthorizesAiAdmin;
+
     /**
      * ISO date (YYYY-MM-DD) lower bound. Inclusive.
      *
