@@ -117,7 +117,7 @@ class InsightSummary extends Component
 }
 ```
 
-Reset component-specific output fields yourself before calling `runAiFeature()`; the trait only resets `$error`. `FeatureError` messages are passed through verbatim (they are written for end users); every other branch uses a translated generic string.
+Reset component-specific output fields yourself before calling `runAiFeature()`; the trait only resets `$error`. `FeatureError` messages are passed through verbatim (they are written for end users — when a provider call fails the message is generic and the detail goes to the log); every other branch uses a translated generic string.
 
 ## Related
 

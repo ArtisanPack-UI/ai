@@ -68,7 +68,7 @@ Prompts for the new provider/key/model and updates the encrypted row in place. C
 - Sign up: <https://console.anthropic.com/>
 - Env var: `ANTHROPIC_API_KEY`
 - Recommended models: `claude-haiku-4-5` (cheap utility agents), `claude-sonnet-5` (assistant + long-form), `claude-opus-5` (premium).
-- Connection test: `GET https://api.anthropic.com/v1/models` with the key attached.
+- Connection test: `GET {base_url}/models` with the key attached (`https://api.anthropic.com/v1` unless a base URL is set).
 - Streaming: fully supported via `withStreaming()` on the agent.
 
 ### OpenAI
@@ -76,7 +76,7 @@ Prompts for the new provider/key/model and updates the encrypted row in place. C
 - Sign up: <https://platform.openai.com/api-keys>
 - Env var: `OPENAI_API_KEY`
 - Recommended models: `gpt-4o-mini` (cheap), `gpt-4o` (default), `gpt-4.1` (premium).
-- Connection test: `GET https://api.openai.com/v1/models`.
+- Connection test: `GET {base_url}/models` (`https://api.openai.com/v1` unless a base URL is set).
 - Streaming: fully supported.
 
 ### Google (Gemini)
@@ -106,6 +106,9 @@ Prompts for the new provider/key/model and updates the encrypted row in place. C
 - API keys are encrypted at rest via `Illuminate\Contracts\Encryption\Encrypter`. The encryption key is `APP_KEY` — rotating it requires re-saving the credentials afterwards.
 - The credential store is memoised per-request but re-resolves the encrypter lazily, so an `APP_KEY` rotation during a running worker is picked up on the next call rather than serving stale ciphertext.
 - The plaintext key is never returned from the JSON API, the Livewire snapshot, or the admin's Settings serialiser. If you're extending either surface, use `SettingsCredentialStore::toPublicArray()` — it returns only the `api_key_present` boolean.
+
+- A stored key belongs to the provider and base URL it was entered for. Changing either means entering the key again. Custom settings screens should use `SettingsCredentialStore::reusableApiKey()` for their "leave blank to keep the key" field.
+- Base URLs must be `http` or `https` and may not lead to a link-local or cloud-metadata address. Private addresses are allowed, because a local Ollama daemon needs one. The check runs when the settings page or API saves and in the connection test, not for values set through environment variables or written to the settings table another way.
 
 ## Related
 

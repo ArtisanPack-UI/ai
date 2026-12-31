@@ -59,7 +59,7 @@ $post->update([
 
 ### Errors
 
-Throws `\ArtisanPackUI\Ai\Exceptions\FeatureError` when the input isn't an image reference (unreadable path, unsupported source, empty string, null).
+Throws `\ArtisanPackUI\Ai\Exceptions\FeatureError` when the input isn't an image reference (unreadable path, a local file whose contents aren't a raster image, unsupported source, empty string, null).
 
 Throws the standard `\ArtisanPackUI\Ai\Exceptions\FeatureDisabledException` when the `ai.alt_text` toggle is off, and `\ArtisanPackUI\Ai\Exceptions\MissingCredentialsException` when no provider key is configured.
 

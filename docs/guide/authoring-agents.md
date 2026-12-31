@@ -132,10 +132,10 @@ $post->update( [ 'meta_description' => $suggestion['meta_description'] ] );
 
 1. Feature gate check (skips + throws `FeatureDisabledException` when the toggle is off)
 2. Credential resolution via the shared `CredentialResolver`
-3. Cache lookup (SHA-256 of `(feature_key, model, input)` → cached JSON)
-4. Hard budget-cap guard — when `artisanpack.ai.budget.enforce_hard_cap` is on and month-to-date spend has reached the monthly cap, throws `BudgetExceededException` before the provider call. Cache hits (step 3) are served regardless; `$critical = true` agents bypass this and log a warning instead. Off by default.
+3. Cache lookup (SHA-256 of `(feature_key, model, input, provider, base URL, instructions)` → cached JSON). Skipped for runs with tools
+4. Hard budget-cap guard — when `artisanpack.ai.budget.enforce_hard_cap` is on and month-to-date spend has reached the monthly cap, throws `BudgetExceededException` before the provider call. Cache hits (step 3) are served regardless; `$critical = true` agents bypass this and log a warning instead. Off by default. The check is not atomic: runs that happen at the same time can pass the cap.
 5. `execute()` — your `prompt()` call
-6. `recordUsage()` — fires `AgentUsageRecorded` for the usage dashboard + budget accounting
+6. `recordUsage()` — fires `AgentUsageRecorded` for the usage dashboard + budget accounting, also when the answer was billed but could not be decoded
 7. Cache store on success
 
 To exercise an agent in a test without a live provider, don't reach for the protected `execute()` — bind `ArtisanPackUI\Ai\Testing\FakeAgentPrompter` over the `AgentPrompter` contract to run the real pipeline against a canned response, or use `Ai::fake()` to skip the pipeline entirely (see [[testing]]). If you genuinely need to invoke the prompt in isolation, expose an intentional public method on your subclass rather than calling `execute()` from outside the class.
