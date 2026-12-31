@@ -50,7 +50,7 @@ it( 'passes an image URL through as a laravel/ai attachment part', function (): 
 
 it( 'detects a local filesystem path input', function (): void {
     $tmp = tempnam( sys_get_temp_dir(), 'alt-text-test-' );
-    file_put_contents( $tmp, 'not-really-an-image' );
+    file_put_contents( $tmp, base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=' ) );
 
     $this->prompter->queue( [
         'alt_text'   => 'Placeholder image',
@@ -152,3 +152,23 @@ it( 'accepts an explicit base64 payload via the array form', function (): void {
 
     expect( $this->prompter->calls[0]['message'][1]['source'] )->toBe( 'base64' );
 } );
+
+it( 'refuses a local file whose contents are not an image', function ( string $contents ): void {
+    $tmp = sys_get_temp_dir() . '/' . uniqid( 'alt-text-', true ) . '.png';
+    file_put_contents( $tmp, $contents );
+
+    try {
+        expect( fn () => AltTextGenerationAgent::for( $tmp )->run() )
+            ->toThrow( FeatureError::class, 'not an image' );
+        expect( fn () => AltTextGenerationAgent::for( [ 'source' => 'path', 'value' => $tmp ] )->run() )
+            ->toThrow( FeatureError::class, 'not an image' );
+        expect( $this->prompter->calls )->toBe( [] );
+    } finally {
+        unlink( $tmp );
+    }
+} )->with( [
+    'text'  => [ 'SETTING=value' ],
+    'empty' => [ '' ],
+    'svg'   => [ '<svg xmlns="http://www.w3.org/2000/svg"></svg>' ],
+    'wmf'   => [ "\xD7\xCD\xC6\x9A" . str_repeat( "\0", 40 ) ],
+] );

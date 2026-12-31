@@ -212,6 +212,36 @@ class SettingsCredentialStore
     }
 
     /**
+     * Return the stored API key when it may be used with an endpoint.
+     *
+     * A key is only valid for the provider and base URL it was entered for.
+     * Every "leave blank to keep the stored key" path has to go through this
+     * method, so a key can't be sent to an endpoint it doesn't belong to.
+     *
+     * @since 1.2.1
+     *
+     * @param  string       $provider  Provider about to be saved or tested.
+     * @param  string|null  $baseUrl   Base URL about to be saved or tested.
+     *
+     * @return string|null Null when there is no key for this endpoint.
+     */
+    public function reusableApiKey( string $provider, ?string $baseUrl ): ?string
+    {
+        $stored = $this->load();
+
+        if (
+            null === $stored
+            || '' === $stored->apiKey
+            || $stored->provider !== $provider
+            || $this->comparableUrl( $stored->baseUrl ) !== $this->comparableUrl( $baseUrl )
+        ) {
+            return null;
+        }
+
+        return $stored->apiKey;
+    }
+
+    /**
      * Return a redacted array safe for admin UI serialisation.
      *
      * The plaintext API key is never included; consumers only see whether
@@ -263,6 +293,20 @@ class SettingsCredentialStore
         $this->write( 'api_key', $this->encrypter()->encryptString( $plaintext ) );
 
         return 1;
+    }
+
+    /**
+     * Reduce a base URL to the form used for comparison.
+     *
+     * @since 1.2.1
+     *
+     * @param  string|null  $baseUrl  Raw base URL.
+     *
+     * @return string
+     */
+    protected function comparableUrl( ?string $baseUrl ): string
+    {
+        return rtrim( trim( (string) $baseUrl ), '/' );
     }
 
     /**

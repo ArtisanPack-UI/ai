@@ -152,3 +152,22 @@ it( 'returns UNSUPPORTED for providers without a probe implemented', function ()
     expect( $result['message'] )->toContain( 'cohere' );
     Http::assertNothingSent();
 } );
+
+it( 'does not follow redirects', function ( string $provider ): void {
+    $options = null;
+
+    Http::fake( function ( $request, array $sent ) use ( &$options ) {
+        $options = $sent;
+
+        return Http::response( '', 302, [ 'Location' => 'http://169.254.169.254/' ] );
+    } );
+
+    $result = app( ConnectionTester::class )->test( new Credentials(
+        provider: $provider,
+        apiKey: 'key',
+        baseUrl: 'http://127.0.0.1:11434',
+    ) );
+
+    expect( $result['result'] )->toBe( ConnectionTester::RESULT_ERROR );
+    expect( $options['allow_redirects'] )->toBeFalse();
+} )->with( [ 'ollama', 'anthropic', 'openai' ] );

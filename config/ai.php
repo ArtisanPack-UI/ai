@@ -71,6 +71,7 @@ return [
     | The package writes one `ai_usage_events` row per agent run when
     | `enabled` is true. `retention_days` controls how long rows survive
     | before the `PurgeUsageEventsJob` removes them (0 disables purging).
+    | The app has to schedule that job.
     |
     */
 
@@ -88,7 +89,7 @@ return [
     | cap. The cap itself lives in the `settings` table under
     | `ai.monthly_budget_usd` and is nullable — no cap means no warning.
     | Recipients receive the `BudgetWarningMail` at most once per calendar
-    | month.
+    | month, provided the app schedules `CheckBudgetThresholdJob`.
     |
     | When `enforce_hard_cap` is enabled, agents are additionally blocked
     | from making paid provider calls once month-to-date spend reaches the
@@ -118,8 +119,9 @@ return [
     | each usage row. Overridable via the published config. A model with no
     | entry falls back to its provider's highest known rate (and logs a
     | warning) so retired or mistyped ids never silently estimate $0 and
-    | under-count spend. A provider with no priced entries — or all-$0 ones,
-    | like local Ollama models — still resolves to $0 without a warning.
+    | under-count spend. A provider missing from the table is priced at the
+    | highest rate in it. Ollama, and providers whose entries are all $0,
+    | resolve to $0 without a warning.
     |
     */
 

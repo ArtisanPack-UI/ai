@@ -12,6 +12,8 @@ beforeEach( function (): void {
         $this->markTestSkipped( 'livewire/livewire is not installed.' );
     }
 
+    $this->signInAsAiAdmin();
+
     $this->createSettingsTable();
     $this->clearFeatureRegistry();
 

@@ -17,6 +17,7 @@ use ArtisanPackUI\Ai\Contracts\FeatureRegistry;
 use ArtisanPackUI\Ai\Credentials\Credentials;
 use ArtisanPackUI\Ai\Credentials\SettingsCredentialStore;
 use ArtisanPackUI\Ai\Registry\FeatureDefinition;
+use ArtisanPackUI\Ai\Support\BaseUrlGuard;
 use ArtisanPackUI\Ai\Support\FeatureSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -119,32 +120,32 @@ class SettingsController extends AbstractAdminController
             ], 422 );
         }
 
-        $existing = $store->load();
+        $urlError = app( BaseUrlGuard::class )->check( $baseUrl );
 
-        if ( ! $isOllama && null === $typedKey && null === $existing ) {
+        if ( null !== $urlError ) {
             return new JsonResponse( [
                 'message' => __( 'Validation failed.' ),
-                'errors'  => [ 'api_key' => [ (string) __( 'An API key is required.' ) ] ],
+                'errors'  => [ 'base_url' => [ $urlError ] ],
             ], 422 );
         }
 
-        // Reject a silent provider switch that would re-bind the previously
-        // stored key to a different vendor — the stored ciphertext is only
-        // valid for the provider it was minted for, so reusing it against a
-        // new provider produces 401s on the first real call.
-        if (
-            ! $isOllama
-            && null === $typedKey
-            && null !== $existing
-            && $existing->provider !== $provider
-        ) {
+        // The stored key is only reused for the endpoint it was entered for.
+        $apiKeyToStore = $typedKey ?? $store->reusableApiKey( $provider, $baseUrl );
+
+        if ( ! $isOllama && null === $apiKeyToStore ) {
+            $existing = $store->load();
+
+            $error = match ( true ) {
+                null === $existing                => __( 'An API key is required.' ),
+                $existing->provider !== $provider => __( 'Provide a new API key when switching providers.' ),
+                default                           => __( 'Provide the API key again when changing the base URL.' ),
+            };
+
             return new JsonResponse( [
                 'message' => __( 'Validation failed.' ),
-                'errors'  => [ 'api_key' => [ (string) __( 'Provide a new API key when switching providers.' ) ] ],
+                'errors'  => [ 'api_key' => [ (string) $error ] ],
             ], 422 );
         }
-
-        $apiKeyToStore = $typedKey ?? ( null === $existing ? '' : $existing->apiKey );
 
         $store->save( new Credentials(
             provider: $provider,

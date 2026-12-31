@@ -120,16 +120,14 @@ final class CostEstimator
      * Resolve conservative fallback rates for a model with no explicit
      * pricing entry.
      *
-     * When the provider has a priced table but the requested model is not in
-     * it, this returns the provider's highest known per-1k input and output
-     * rates and logs a warning. Over-estimating (rather than silently
-     * returning `0.0`) keeps month-to-date spend visible and lets the budget
-     * hard cap still engage for retired or mistyped model ids. Providers with
-     * no priced entries — or whose entries are all `0.0`, such as locally hosted
-     * Ollama models — return `[]` so genuinely free usage stays at `0.0`
-     * without noise.
+     * Returns the provider's highest known per-1k rates, or, for a provider
+     * with no pricing table at all, the highest rates in the whole table, and
+     * logs a warning. Over-estimating keeps month-to-date spend visible and
+     * lets the hard cap engage. Ollama, and any provider whose entries are all
+     * `0.0`, stay free without a warning.
      *
      * @since 1.2.0
+     * @since 1.2.1 A provider without a pricing table is no longer free.
      *
      * @param  string  $provider  Provider name.
      * @param  string  $model     Model identifier.
@@ -140,34 +138,23 @@ final class CostEstimator
     {
         $pricing = $this->config->get( 'artisanpack.ai.pricing', [] );
 
-        if ( ! is_array( $pricing ) || '' === $provider ) {
+        if ( ! is_array( $pricing ) || 'ollama' === $provider ) {
             return [];
         }
 
         $providerEntry = $pricing[ $provider ] ?? null;
+        $hasTable      = is_array( $providerEntry ) && [] !== $providerEntry;
 
-        if ( ! is_array( $providerEntry ) || [] === $providerEntry ) {
-            return [];
-        }
-
-        $inputRate  = 0.0;
-        $outputRate = 0.0;
-
-        foreach ( $providerEntry as $entry ) {
-            if ( ! is_array( $entry ) ) {
-                continue;
-            }
-
-            $inputRate  = max( $inputRate, (float) ( $entry['input_per_1k'] ?? 0.0 ) );
-            $outputRate = max( $outputRate, (float) ( $entry['output_per_1k'] ?? 0.0 ) );
-        }
+        [ $inputRate, $outputRate ] = $this->highestRates( $hasTable ? [ $providerEntry ] : $pricing );
 
         if ( 0.0 === $inputRate && 0.0 === $outputRate ) {
             return [];
         }
 
         Log::warning(
-            'ArtisanPack AI: no pricing entry for the requested model; falling back to the provider\'s highest known rate so budget tracking stays conservative.',
+            $hasTable
+                ? 'ArtisanPack AI: no pricing entry for the requested model; falling back to the provider\'s highest known rate so budget tracking stays conservative.'
+                : 'ArtisanPack AI: no pricing table for the provider; falling back to the highest known rate so budget tracking stays conservative. Add the provider under `artisanpack.ai.pricing`.',
             [
                 'provider'      => $provider,
                 'model'         => $model,
@@ -177,5 +164,33 @@ final class CostEstimator
         );
 
         return [ 'input_per_1k' => $inputRate, 'output_per_1k' => $outputRate ];
+    }
+
+    /**
+     * Highest input and output rate across a set of provider tables.
+     *
+     * @since 1.2.1
+     *
+     * @param  array<int|string, mixed>  $tables  Provider pricing tables.
+     *
+     * @return array{ 0: float, 1: float }
+     */
+    protected function highestRates( array $tables ): array
+    {
+        $inputRate  = 0.0;
+        $outputRate = 0.0;
+
+        foreach ( $tables as $table ) {
+            foreach ( is_array( $table ) ? $table : [] as $entry ) {
+                if ( ! is_array( $entry ) ) {
+                    continue;
+                }
+
+                $inputRate  = max( $inputRate, (float) ( $entry['input_per_1k'] ?? 0.0 ) );
+                $outputRate = max( $outputRate, (float) ( $entry['output_per_1k'] ?? 0.0 ) );
+            }
+        }
+
+        return [ $inputRate, $outputRate ];
     }
 }

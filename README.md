@@ -108,7 +108,14 @@ Once cms-framework is installed and migrations are run, the following surfaces r
 - **Usage** — token totals, per-feature cost breakdown, daily buckets, drilldown to individual events.
 - **Features** — every registered agent listed and grouped by owning package, with an on/off toggle per feature.
 
-Each page is capability-gated on `manage_ai_settings`. cms-framework wires the capability; other stacks must define it themselves.
+Each page is capability-gated on `manage_ai_settings`. The Livewire components check the ability in `artisanpack.ai.api.ability` (the same one by default) on every request, so define it as a gate if your stack doesn't. Do that in the `boot()` method of a service provider, with your app's own rule for who is an administrator:
+
+```php
+use App\Models\User;
+use Illuminate\Support\Facades\Gate;
+
+Gate::define( 'manage_ai_settings', fn ( User $user ): bool => $user->is_admin );
+```
 
 ## JSON API
 

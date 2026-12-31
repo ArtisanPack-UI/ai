@@ -78,12 +78,13 @@ class BudgetWarningMail extends Mailable implements ShouldQueue
     public function content(): Content
     {
         return new Content(
-            view: 'artisanpack-ai::mail.budget-warning',
+            markdown: 'artisanpack-ai::mail.budget-warning',
             with: [
                 'month'               => $this->month,
                 'spentUsd'            => $this->spentUsd,
                 'capUsd'              => $this->capUsd,
                 'thresholdPercentage' => $this->thresholdPercentage,
+                'hardCapEnforced'     => (bool) config( 'artisanpack.ai.budget.enforce_hard_cap', false ),
             ],
         );
     }

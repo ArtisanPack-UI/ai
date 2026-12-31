@@ -42,14 +42,28 @@ final class ConnectionTester
     public const RESULT_ERROR            = 'error';
 
     /**
+     * Build the tester.
+     *
+     * @since 1.2.1
+     *
+     * @param  BaseUrlGuard  $urlGuard  Base URL validation.
+     */
+    public function __construct( private BaseUrlGuard $urlGuard = new BaseUrlGuard() )
+    {
+    }
+
+    /**
      * Run a lightweight liveness check for the given credentials.
      *
      * Currently supports:
      *
      *   - `ollama`: `GET {base_url}/api/tags` — always safe, no cost.
-     *   - `anthropic`: `GET https://api.anthropic.com/v1/models` with API key
-     *     — quick + free, verifies the key.
-     *   - `openai`: `GET https://api.openai.com/v1/models` with the API key.
+     *   - `anthropic`: `GET {base_url}/models` with the API key — quick + free,
+     *     verifies the key. Defaults to `https://api.anthropic.com/v1`.
+     *   - `openai`: `GET {base_url}/models` with the API key. Defaults to
+     *     `https://api.openai.com/v1`.
+     *
+     * Redirects are never followed, so the key only goes to the checked host.
      *
      * Every other provider returns `RESULT_UNSUPPORTED` for now — the admin
      * UI surfaces that as "connection check unavailable" without failing
@@ -63,6 +77,15 @@ final class ConnectionTester
      */
     public function test( Credentials $credentials ): array
     {
+        $urlError = $this->urlGuard->check( $credentials->baseUrl );
+
+        if ( null !== $urlError ) {
+            return [
+                'result'  => self::RESULT_ERROR,
+                'message' => $urlError,
+            ];
+        }
+
         try {
             return match ( $credentials->provider ) {
                 'ollama'    => $this->testOllama( $credentials ),
@@ -111,16 +134,7 @@ final class ConnectionTester
             ];
         }
 
-        $validationError = $this->validateOllamaUrl( $baseUrl );
-
-        if ( null !== $validationError ) {
-            return [
-                'result'  => self::RESULT_ERROR,
-                'message' => $validationError,
-            ];
-        }
-
-        $response = Http::timeout( 5 )->get( rtrim( $baseUrl, '/' ) . '/api/tags' );
+        $response = Http::timeout( 5 )->withoutRedirecting()->get( rtrim( $baseUrl, '/' ) . '/api/tags' );
 
         if ( $response->successful() ) {
             return [
@@ -136,55 +150,6 @@ final class ConnectionTester
                 [ 'url' => $baseUrl, 'status' => $response->status() ],
             ),
         ];
-    }
-
-    /**
-     * Validate a user-supplied Ollama base URL against a minimal safety list.
-     *
-     * The runtime Ollama transport reuses whatever base URL is stored, so an
-     * admin who can save credentials also picks the destination. Without a
-     * safety net that's an SSRF primitive against internal services and
-     * cloud-metadata endpoints. This method enforces the smallest useful
-     * allow-list: `http` or `https` scheme, no cloud-metadata IP, and any
-     * unresolvable host is rejected as invalid rather than sent as-is.
-     *
-     * @since 1.0.0
-     *
-     * @param  string  $baseUrl  Trimmed base URL.
-     *
-     * @return string|null Error message, or null when the URL passes.
-     */
-    protected function validateOllamaUrl( string $baseUrl ): ?string
-    {
-        $parts = parse_url( $baseUrl );
-
-        if ( false === $parts || ! is_array( $parts ) || ! isset( $parts['scheme'], $parts['host'] ) ) {
-            return (string) __( 'Base URL must include a scheme and host (e.g. http://127.0.0.1:11434).' );
-        }
-
-        $scheme = strtolower( (string) $parts['scheme'] );
-
-        if ( 'http' !== $scheme && 'https' !== $scheme ) {
-            return (string) __( 'Base URL scheme must be http or https.' );
-        }
-
-        $host = strtolower( (string) $parts['host'] );
-
-        // Block cloud instance-metadata endpoints outright — AWS, Azure and
-        // GCP all publish credentials via the 169.254.169.254 link-local
-        // address, and Alibaba/Oracle use IMDS aliases at the same range.
-        if ( str_starts_with( $host, '169.254.' ) ) {
-            return (string) __( 'Base URL host is not allowed (cloud metadata range).' );
-        }
-
-        // metadata.google.internal + AWS/Azure DNS aliases.
-        $blockedHosts = [ 'metadata.google.internal', 'metadata', 'instance-data' ];
-
-        if ( in_array( $host, $blockedHosts, true ) ) {
-            return (string) __( 'Base URL host is not allowed (cloud metadata alias).' );
-        }
-
-        return null;
     }
 
     /**
@@ -206,11 +171,12 @@ final class ConnectionTester
         }
 
         $response = Http::timeout( 5 )
+            ->withoutRedirecting()
             ->withHeaders( [
                 'x-api-key'         => $credentials->apiKey,
                 'anthropic-version' => '2023-06-01',
             ] )
-            ->get( 'https://api.anthropic.com/v1/models' );
+            ->get( $this->endpoint( $credentials, 'https://api.anthropic.com/v1' ) . '/models' );
 
         return $this->summariseCloudResponse( $response->successful(), $response->status(), 'Anthropic' );
     }
@@ -234,10 +200,29 @@ final class ConnectionTester
         }
 
         $response = Http::timeout( 5 )
+            ->withoutRedirecting()
             ->withToken( $credentials->apiKey )
-            ->get( 'https://api.openai.com/v1/models' );
+            ->get( $this->endpoint( $credentials, 'https://api.openai.com/v1' ) . '/models' );
 
         return $this->summariseCloudResponse( $response->successful(), $response->status(), 'OpenAI' );
+    }
+
+    /**
+     * Address a cloud provider is reached at: the configured base URL, as at
+     * runtime, or the provider's own.
+     *
+     * @since 1.2.1
+     *
+     * @param  Credentials  $credentials  Credentials to probe.
+     * @param  string       $default      The provider's own base URL.
+     *
+     * @return string
+     */
+    protected function endpoint( Credentials $credentials, string $default ): string
+    {
+        $baseUrl = trim( (string) $credentials->baseUrl );
+
+        return rtrim( '' === $baseUrl ? $default : $baseUrl, '/' );
     }
 
     /**

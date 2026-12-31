@@ -62,12 +62,14 @@
                 />
             @endif
 
-            @if ( $requiresBaseUrl )
+            @if ( $requiresBaseUrl || filled( $baseUrl ) || $errors->has( 'baseUrl' ) )
                 <x-artisanpack-input
                     :label="__( 'Base URL' )"
                     wire:model="baseUrl"
-                    placeholder="http://127.0.0.1:11434"
-                    :hint="__( 'Points at your Ollama daemon.' )"
+                    :placeholder="$requiresBaseUrl ? 'http://127.0.0.1:11434' : null"
+                    :hint="$requiresBaseUrl
+                        ? __( 'Points at your Ollama daemon.' )
+                        : __( 'Leave blank to use the provider\'s own address.' )"
                     :error="$errors->first( 'baseUrl' )"
                 />
             @endif

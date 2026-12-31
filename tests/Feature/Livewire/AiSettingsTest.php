@@ -15,6 +15,8 @@ beforeEach( function (): void {
         $this->markTestSkipped( 'livewire/livewire is not installed.' );
     }
 
+    $this->signInAsAiAdmin();
+
     $this->createSettingsTable();
 
     /** @var FeatureSettings $settings */
@@ -237,4 +239,22 @@ it( 'rejects a provider swap that would silently blank a stored cloud key', func
     // does NOT silently overwrite it with an empty Anthropic row.
     expect( $loaded )->not->toBeNull();
     expect( $loaded->provider )->toBe( 'ollama' );
+} );
+
+it( 'shows a refused base URL of a cloud provider so it can be corrected', function (): void {
+    app( SettingsCredentialStore::class )->save( new ArtisanPackUI\Ai\Credentials\Credentials(
+        provider: 'openai',
+        apiKey: 'sk-stored',
+        baseUrl: 'http://169.254.169.254/v1',
+    ) );
+
+    Livewire::test( AiSettings::class )
+        ->assertSeeHtml( 'wire:model="baseUrl"' )
+        ->call( 'save' )
+        ->assertHasErrors( [ 'baseUrl' ] )
+        ->assertSee( 'cloud metadata range' )
+        ->set( 'baseUrl', '' )
+        ->set( 'apiKey', 'sk-new' )
+        ->call( 'save' )
+        ->assertHasNoErrors();
 } );

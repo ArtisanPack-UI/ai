@@ -144,3 +144,15 @@ it( 'resets the banner and can warn again in a new month', function (): void {
 
     Carbon::setTestNow();
 } );
+
+it( 'says whether the cap stops AI features', function (): void {
+    $mail = new BudgetWarningMail( '2026-07', 85.0, 100.0, 80.0 );
+
+    config( [ 'artisanpack.ai.budget.enforce_hard_cap' => false ] );
+    ( clone $mail )->assertSeeInHtml( 'The cap is not enforced on this site' );
+
+    config( [ 'artisanpack.ai.budget.enforce_hard_cap' => true ] );
+    ( clone $mail )
+        ->assertSeeInHtml( 'AI features stop making new requests until next month' )
+        ->assertDontSeeInHtml( 'No agents have been blocked' );
+} );

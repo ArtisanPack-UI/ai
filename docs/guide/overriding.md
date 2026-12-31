@@ -146,6 +146,8 @@ addFilter( 'ap.ai.registerTools', function ( array $tools, array $context ) {
 } );
 ```
 
+While any callback is registered on this filter, agents don't use the response cache, because an answer made with tools can depend on live data and on the current user.
+
 The filter runs once per prompt, after the calling agent's own tools are seeded, and receives the same `$context` (provider, model, instructions, attachment count) as the other prompter hooks.
 
 ### Conversations and approval

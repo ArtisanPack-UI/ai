@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-31
+
+### Security
+
+- A stored API key is only reused when both the provider and the base URL are unchanged. The Livewire settings page, the settings API and both connection tests now share one rule, `SettingsCredentialStore::reusableApiKey()`. Changing either asks for the key again; switching to Ollama without a key clears the stored one.
+- Base URLs are validated for every provider on save and in the connection test: `http` or `https` only, and no link-local or cloud-metadata address, including alternative notations and names that resolve to one. Private and loopback addresses stay allowed. The connection test no longer follows redirects.
+- The Livewire admin components (`AiSettings`, `FeatureToggles`, `UsageDashboard`) check the ability in `artisanpack.ai.api.ability` when they mount and on every action. **An app that embeds these components must define that ability** (`manage_ai_settings` by default), as the JSON API already required.
+- Provider error text is no longer part of the message shown to users. The message is generic, and the detail goes to the log with API keys removed.
+- `AltTextGenerationAgent` only accepts a local file whose contents are a raster image.
+
+### Fixed
+
+- The response cache key now includes the provider, base URL and resolved instructions, and runs that may use tools skip the cache: those with `withTools()`, and every run while a callback is registered on the `ap.ai.registerTools` filter. Existing cached answers are not reused after the update. (#69)
+- Usage is recorded for an answer the provider billed but that could not be decoded.
+- `CostEstimator` prices a provider without a pricing table at the highest known rate and logs a warning, instead of `0.0`. Ollama and providers whose entries are all `0.0` stay free. Costs already recorded are not changed.
+- The Anthropic and OpenAI connection tests use the configured base URL, as agent runs do.
+- Changing the provider on the settings page no longer keeps the previous provider's base URL.
+- The budget warning email could fail to render (`No hint path defined for [mail]`) and so not be delivered. It is now sent as a Markdown mail.
+- The settings page shows the base URL for every provider that has one, so an address that is refused can be corrected.
+- The budget warning email says whether the cap is enforced, instead of always saying that nothing is blocked.
+
+### Documentation
+
+- Documented that the monthly cap only blocks runs when `artisanpack.ai.budget.enforce_hard_cap` is on, that simultaneous runs can pass it, that the app has to schedule `CheckBudgetThresholdJob` and `PurgeUsageEventsJob`, and that registered features are on until switched off.
+
 ## [1.2.0] - 2026-09-02
 
 ### Added
@@ -60,7 +85,8 @@ Initial stable release of the shared AI foundation for the ArtisanPack UI ecosys
 - `ConnectionTester` support utility and `RotateAiCredentialsCommand` artisan command.
 - Documentation restructured into `docs/` with getting-started, guide, integration (including React and Vue examples), and reference sections.
 
-[Unreleased]: https://github.com/ArtisanPack-UI/ai/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/ArtisanPack-UI/ai/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/ArtisanPack-UI/ai/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/ArtisanPack-UI/ai/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/ArtisanPack-UI/ai/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/ArtisanPack-UI/ai/releases/tag/v1.0.0

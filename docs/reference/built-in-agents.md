@@ -29,7 +29,7 @@ Any of:
 - a raw base64 string, or a `data:image/...` URI
 - an explicit `[ 'source' => 'path|url|base64', 'value' => string ]` pair
 
-Bytes are never read off disk here — the reference is forwarded to the model provider as-is (Anthropic, OpenAI, and Gemini fetch/upload it for you; Ollama with `llava` reads local paths directly).
+A local file is opened only to check that it contains a raster image; anything else is refused. URLs and base64 strings aren't checked this way. The reference itself is forwarded to the model provider as-is (Anthropic, OpenAI, and Gemini fetch/upload it for you; Ollama with `llava` reads local paths directly).
 
 ### Output
 
@@ -59,7 +59,7 @@ $post->update([
 
 ### Errors
 
-Throws `\ArtisanPackUI\Ai\Exceptions\FeatureError` when the input isn't an image reference (unreadable path, unsupported source, empty string, null).
+Throws `\ArtisanPackUI\Ai\Exceptions\FeatureError` when the input isn't an image reference (unreadable path, a local file whose contents aren't a raster image, unsupported source, empty string, null).
 
 Throws the standard `\ArtisanPackUI\Ai\Exceptions\FeatureDisabledException` when the `ai.alt_text` toggle is off, and `\ArtisanPackUI\Ai\Exceptions\MissingCredentialsException` when no provider key is configured.
 

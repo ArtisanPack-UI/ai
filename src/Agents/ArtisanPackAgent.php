@@ -21,10 +21,12 @@ use ArtisanPackUI\Ai\Events\AgentUsageRecorded;
 use ArtisanPackUI\Ai\Exceptions\BudgetExceededException;
 use ArtisanPackUI\Ai\Exceptions\FeatureDisabledException;
 use ArtisanPackUI\Ai\Exceptions\MissingCredentialsException;
+use ArtisanPackUI\Ai\Exceptions\UnreadableResponseError;
 use ArtisanPackUI\Ai\Repositories\AiUsageRepository;
 use ArtisanPackUI\Ai\Support\BudgetSettings;
 use ArtisanPackUI\Ai\Support\FeatureSettings;
 use ArtisanPackUI\Ai\Testing\AiFake;
+use ArtisanPackUI\Hooks\Facades\Filter;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Contracts\Container\Container;
@@ -452,8 +454,14 @@ abstract class ArtisanPackAgent
             ? null
             : $this->cacheStore( $container );
 
+        // A tool's answer depends on live data and on what the current user
+        // may see, so a run that may use tools doesn't touch the cache.
+        if ( null !== $cache && $this->mayUseTools() ) {
+            $cache = null;
+        }
+
         if ( null !== $cache ) {
-            $cacheKey = $this->cacheKey( $model );
+            $cacheKey = $this->scopedCacheKey( $this->cacheKey( $model ), $credentials, $instructions );
             $cached   = $cache->get( $cacheKey );
 
             if ( is_array( $cached ) ) {
@@ -465,7 +473,14 @@ abstract class ArtisanPackAgent
 
         $this->guardBudget( $container );
 
-        $result = $this->execute( $credentials, $model, $instructions );
+        try {
+            $result = $this->execute( $credentials, $model, $instructions );
+        } catch ( UnreadableResponseError $error ) {
+            // The provider bills for the answer whether or not it decodes.
+            $this->recordUsage( $container, $model, $error->inputTokens, $error->outputTokens, false, $credentials );
+
+            throw $error;
+        }
 
         if ( null !== $cache ) {
             $cache->put( $cacheKey, $result['output'], $this->resolveCacheTtl( $container ) );
@@ -824,6 +839,58 @@ abstract class ArtisanPackAgent
             'sha256',
             $this->featureKey . '|' . $model . '|' . $this->cacheFingerprint(),
         );
+    }
+
+    /**
+     * Narrow a cache key to the provider, address and instructions of a run.
+     *
+     * Kept apart from `cacheKey()` so subclasses that override that method
+     * with its 1.x signature are covered too.
+     *
+     * @since 1.2.1
+     *
+     * @param  string       $cacheKey      Key returned by `cacheKey()`.
+     * @param  Credentials  $credentials   Resolved credentials.
+     * @param  string       $instructions  Resolved instructions.
+     *
+     * @return string
+     */
+    protected function scopedCacheKey( string $cacheKey, Credentials $credentials, string $instructions ): string
+    {
+        return 'artisanpack.ai:' . hash( 'sha256', serialize( [
+            $cacheKey,
+            $credentials->provider,
+            (string) $credentials->baseUrl,
+            $instructions,
+        ] ) );
+    }
+
+    /**
+     * Whether the next prompt may carry tools, from the run itself or from
+     * the `ap.ai.registerTools` filter.
+     *
+     * The filter isn't applied here: it runs once per prompt, and only the
+     * prompter knows its full context (such as the attachment count). So any
+     * callback on it counts, whether or not it adds a tool to this run.
+     *
+     * @since 1.2.1
+     *
+     * @return bool
+     */
+    protected function mayUseTools(): bool
+    {
+        if ( [] !== $this->tools ) {
+            return true;
+        }
+
+        $filter = Filter::getFacadeRoot();
+
+        // Hooks 1.x has no public way to ask for the callbacks of a hook.
+        if ( ! is_object( $filter ) || ! method_exists( $filter, 'collectForDispatch' ) ) {
+            return true;
+        }
+
+        return [] !== ( fn (): array => $this->collectForDispatch( 'ap.ai.registerTools' ) )->call( $filter );
     }
 
     /**

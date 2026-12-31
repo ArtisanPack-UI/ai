@@ -15,6 +15,8 @@ beforeEach( function (): void {
         $this->markTestSkipped( 'livewire/livewire is not installed.' );
     }
 
+    $this->signInAsAiAdmin();
+
     Carbon::setTestNow( '2026-07-15 12:00:00' );
 
     // Seed a spread of events that spans the current month plus one row
