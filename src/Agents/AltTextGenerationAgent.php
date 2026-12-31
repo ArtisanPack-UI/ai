@@ -16,6 +16,7 @@ namespace ArtisanPackUI\Ai\Agents;
 use ArtisanPackUI\Ai\Contracts\AgentPrompter;
 use ArtisanPackUI\Ai\Credentials\Credentials;
 use ArtisanPackUI\Ai\Exceptions\FeatureError;
+use finfo;
 
 /**
  * Cross-cutting vision agent that produces accessibility-friendly alt
@@ -192,11 +193,40 @@ PROMPT;
             );
         }
 
+        if ( 'path' === $source && ! $this->isImageFile( $value ) ) {
+            throw FeatureError::forFeature( $this->featureKey, 'the file is not an image' );
+        }
+
         return [
             'type'   => 'image',
             'source' => $source,
             'value'  => $value,
         ];
+    }
+
+    /**
+     * Whether a local file holds a raster image, judged by its contents.
+     *
+     * Everything else is refused, so a wrong path can't send some other file
+     * to the provider.
+     *
+     * @since 1.2.1
+     *
+     * @param  string  $path  Readable path.
+     *
+     * @return bool
+     */
+    protected function isImageFile( string $path ): bool
+    {
+        if ( ! is_file( $path ) ) {
+            return false;
+        }
+
+        $mime = ( new finfo( FILEINFO_MIME_TYPE ) )->file( $path );
+
+        return is_string( $mime )
+            && str_starts_with( $mime, 'image/' )
+            && ! str_starts_with( $mime, 'image/svg' );
     }
 
     /**
