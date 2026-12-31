@@ -59,12 +59,23 @@ it( 'estimates $0 without a warning for a provider that has no priced entries', 
     Log::shouldNotHaveReceived( 'warning' );
 } );
 
-it( 'estimates $0 without a warning for an entirely unknown provider', function (): void {
+it( 'prices a provider without a pricing table at the highest known rate', function (): void {
     Log::spy();
 
     $estimator = new CostEstimator( app( ConfigRepository::class ) );
+    $rates     = collect( config( 'artisanpack.ai.pricing' ) )->flatten( 1 );
+    $highest   = $rates->max( 'input_per_1k' ) + $rates->max( 'output_per_1k' );
 
-    expect( $estimator->estimate( 'not-a-provider', 'some-model', 1000, 1000 ) )->toBe( 0.0 );
+    expect( $highest )->toBeGreaterThan( 0 );
+    expect( $estimator->estimate( 'mistral', 'some-model', 1000, 1000 ) )->toBe( round( $highest, 6 ) );
 
-    Log::shouldNotHaveReceived( 'warning' );
+    Log::shouldHaveReceived( 'warning' )->once();
+} );
+
+it( 'keeps Ollama free when the site removed its pricing table', function (): void {
+    config( [ 'artisanpack.ai.pricing.ollama' => null ] );
+
+    $estimator = new CostEstimator( app( ConfigRepository::class ) );
+
+    expect( $estimator->estimate( 'ollama', 'llama3.2:3b', 1000, 1000 ) )->toBe( 0.0 );
 } );
