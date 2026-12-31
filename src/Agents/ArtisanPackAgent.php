@@ -453,8 +453,14 @@ abstract class ArtisanPackAgent
             ? null
             : $this->cacheStore( $container );
 
+        // A tool's answer depends on live data and on what the current user
+        // may see, so a run with tools neither reads nor writes the cache.
+        if ( null !== $cache && $this->hasEffectiveTools( $credentials, $model, $instructions ) ) {
+            $cache = null;
+        }
+
         if ( null !== $cache ) {
-            $cacheKey = $this->cacheKey( $model );
+            $cacheKey = $this->scopedCacheKey( $this->cacheKey( $model ), $credentials, $instructions );
             $cached   = $cache->get( $cacheKey );
 
             if ( is_array( $cached ) ) {
@@ -832,6 +838,58 @@ abstract class ArtisanPackAgent
             'sha256',
             $this->featureKey . '|' . $model . '|' . $this->cacheFingerprint(),
         );
+    }
+
+    /**
+     * Narrow a cache key to the provider, address and instructions of a run.
+     *
+     * Kept apart from `cacheKey()` so subclasses that override that method
+     * with its 1.x signature are covered too.
+     *
+     * @since 1.2.1
+     *
+     * @param  string       $cacheKey      Key returned by `cacheKey()`.
+     * @param  Credentials  $credentials   Resolved credentials.
+     * @param  string       $instructions  Resolved instructions.
+     *
+     * @return string
+     */
+    protected function scopedCacheKey( string $cacheKey, Credentials $credentials, string $instructions ): string
+    {
+        return 'artisanpack.ai:' . hash( 'sha256', serialize( [
+            $cacheKey,
+            $credentials->provider,
+            (string) $credentials->baseUrl,
+            $instructions,
+        ] ) );
+    }
+
+    /**
+     * Whether the next prompt would carry tools, from the run itself or from
+     * the `ap.ai.registerTools` filter.
+     *
+     * @since 1.2.1
+     *
+     * @param  Credentials  $credentials   Resolved credentials.
+     * @param  string       $model         Resolved model identifier.
+     * @param  string       $instructions  Resolved instructions.
+     *
+     * @return bool
+     */
+    protected function hasEffectiveTools( Credentials $credentials, string $model, string $instructions ): bool
+    {
+        if ( [] !== $this->tools ) {
+            return true;
+        }
+
+        $tools = applyFilters( 'ap.ai.registerTools', [], [
+            'provider'     => $credentials->provider,
+            'model'        => $model,
+            'instructions' => $instructions,
+            'attachments'  => 0,
+        ] );
+
+        return is_array( $tools ) && [] !== $tools;
     }
 
     /**
