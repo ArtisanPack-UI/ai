@@ -21,6 +21,7 @@ use ArtisanPackUI\Ai\Events\AgentUsageRecorded;
 use ArtisanPackUI\Ai\Exceptions\BudgetExceededException;
 use ArtisanPackUI\Ai\Exceptions\FeatureDisabledException;
 use ArtisanPackUI\Ai\Exceptions\MissingCredentialsException;
+use ArtisanPackUI\Ai\Exceptions\UnreadableResponseError;
 use ArtisanPackUI\Ai\Repositories\AiUsageRepository;
 use ArtisanPackUI\Ai\Support\BudgetSettings;
 use ArtisanPackUI\Ai\Support\FeatureSettings;
@@ -465,7 +466,14 @@ abstract class ArtisanPackAgent
 
         $this->guardBudget( $container );
 
-        $result = $this->execute( $credentials, $model, $instructions );
+        try {
+            $result = $this->execute( $credentials, $model, $instructions );
+        } catch ( UnreadableResponseError $error ) {
+            // The provider bills for the answer whether or not it decodes.
+            $this->recordUsage( $container, $model, $error->inputTokens, $error->outputTokens, false, $credentials );
+
+            throw $error;
+        }
 
         if ( null !== $cache ) {
             $cache->put( $cacheKey, $result['output'], $this->resolveCacheTtl( $container ) );

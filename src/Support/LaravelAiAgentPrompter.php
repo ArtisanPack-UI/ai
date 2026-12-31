@@ -16,8 +16,10 @@ namespace ArtisanPackUI\Ai\Support;
 use ArtisanPackUI\Ai\Contracts\AgentPrompter;
 use ArtisanPackUI\Ai\Credentials\Credentials;
 use ArtisanPackUI\Ai\Exceptions\FeatureError;
+use ArtisanPackUI\Ai\Exceptions\UnreadableResponseError;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\JsonSchema\JsonSchema;
+use Illuminate\Support\Facades\Log;
 use JsonException;
 use Laravel\Ai\Files\Base64Image;
 use Laravel\Ai\Files\File;
@@ -103,9 +105,19 @@ class LaravelAiAgentPrompter implements AgentPrompter
         try {
             $response = $this->sendToProvider( $agent, $prompt, $attachments, $providerName, $model );
         } catch ( Throwable $exception ) {
+            // Callers show FeatureError messages to end users, and provider
+            // errors can name the account or echo part of the key. The
+            // detail goes to the log instead.
+            Log::error( 'ArtisanPack AI: provider call failed.', [
+                'provider'  => $credentials->provider,
+                'model'     => $model,
+                'exception' => $exception::class,
+                'error'     => $this->redact( $exception->getMessage(), $credentials ),
+            ] );
+
             throw FeatureError::forFeature(
                 '(prompter)',
-                sprintf( 'provider call failed: %s', $exception->getMessage() ),
+                (string) __( 'the AI provider could not complete the request. Please try again later.' ),
                 $exception,
             );
         } finally {
@@ -133,10 +145,19 @@ class LaravelAiAgentPrompter implements AgentPrompter
          */
         doAction( 'ap.ai.responseReceived', $response->text, $context );
 
+        $inputTokens  = $response->usage->promptTokens;
+        $outputTokens = $response->usage->completionTokens;
+
+        try {
+            $output = $this->decodeOutput( $response, $outputSchema );
+        } catch ( FeatureError $error ) {
+            throw UnreadableResponseError::fromFailure( $error, $inputTokens, $outputTokens );
+        }
+
         return [
-            'output'        => $this->decodeOutput( $response, $outputSchema ),
-            'input_tokens'  => $response->usage->promptTokens,
-            'output_tokens' => $response->usage->completionTokens,
+            'output'        => $output,
+            'input_tokens'  => $inputTokens,
+            'output_tokens' => $outputTokens,
         ];
     }
 
@@ -631,5 +652,34 @@ class LaravelAiAgentPrompter implements AgentPrompter
         }
 
         return trim( $withoutOpen );
+    }
+
+    /**
+     * Take API keys out of text that is about to be logged.
+     *
+     * @since 1.2.1
+     *
+     * @param  string       $text         Raw text.
+     * @param  Credentials  $credentials  Credentials used for the call.
+     *
+     * @return string
+     */
+    protected function redact( string $text, Credentials $credentials ): string
+    {
+        if ( '' !== $credentials->apiKey ) {
+            $text = str_replace( $credentials->apiKey, '[redacted]', $text );
+        }
+
+        $text = (string) preg_replace(
+            [
+                '/\b(?:sk|pk|gsk|xai|rk)[-_][A-Za-z0-9_*.\-]{4,}/',
+                '/\bAIza[A-Za-z0-9_*\-]{4,}/',
+                '/\bBearer\s+\S+/i',
+            ],
+            '[redacted]',
+            $text,
+        );
+
+        return mb_substr( $text, 0, 2000 );
     }
 }
