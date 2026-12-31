@@ -18,6 +18,7 @@ use ArtisanPackUI\Ai\Credentials\Credentials;
 use ArtisanPackUI\Ai\Credentials\SettingsCredentialStore;
 use ArtisanPackUI\Ai\Livewire\Concerns\AuthorizesAiAdmin;
 use ArtisanPackUI\Ai\Registry\FeatureDefinition;
+use ArtisanPackUI\Ai\Support\BaseUrlGuard;
 use ArtisanPackUI\Ai\Support\ConnectionTester;
 use ArtisanPackUI\Ai\Support\FeatureSettings;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
@@ -213,6 +214,24 @@ class AiSettings extends Component
     }
 
     /**
+     * Keep the base URL in step with the provider.
+     *
+     * The field is only shown for Ollama, so without this a hidden value from
+     * the previous provider would be saved for the new one.
+     *
+     * @since 1.2.1
+     *
+     * @param  SettingsCredentialStore  $store  Credential store.
+     *
+     * @return void
+     */
+    public function updatedProvider( SettingsCredentialStore $store ): void
+    {
+        $public        = $store->toPublicArray();
+        $this->baseUrl = $public['provider'] === $this->provider ? $public['base_url'] : null;
+    }
+
+    /**
      * Validation rules — provider is always required, other fields are
      * conditional. We validate API key at save time (in `save()`) rather
      * than declaring it required here because it's write-only — the user
@@ -264,31 +283,31 @@ class AiSettings extends Component
             return;
         }
 
-        if ( ! $isOllama && ! $this->apiKeyPresent && ( null === $typedApiKey || '' === $typedApiKey ) ) {
-            $this->addError( 'apiKey', __( 'An API key is required for :provider.', [ 'provider' => $this->provider ] ) );
+        $urlError = app( BaseUrlGuard::class )->check( $this->baseUrl );
+
+        if ( null !== $urlError ) {
+            $this->addError( 'baseUrl', $urlError );
 
             return;
         }
 
-        // Preserve the existing key when the field is left blank — only
-        // overwrite if the admin explicitly typed a new value.
-        $apiKeyToStore = $typedApiKey;
+        // Preserve the existing key when the field is left blank, but only
+        // for the endpoint it was entered for.
+        $reusableKey = $store->reusableApiKey( $this->provider, $this->baseUrl );
 
-        if ( null === $apiKeyToStore ) {
-            $existing = $store->load();
+        if ( ! $isOllama && null === $reusableKey && ( null === $typedApiKey || '' === $typedApiKey ) ) {
+            $this->addError( 'apiKey', $this->apiKeyPresent
+                ? __( 'Enter the API key again when changing the provider or base URL.' )
+                : __( 'An API key is required for :provider.', [ 'provider' => $this->provider ] ) );
 
-            if ( null === $existing && ! $isOllama ) {
-                $this->addError( 'apiKey', __( 'An API key is required.' ) );
-
-                return;
-            }
-
-            $apiKeyToStore = null === $existing ? '' : $existing->apiKey;
+            return;
         }
+
+        $apiKeyToStore = $typedApiKey ?? $reusableKey ?? '';
 
         $store->save( new Credentials(
             provider: $this->provider,
-            apiKey: (string) $apiKeyToStore,
+            apiKey: $apiKeyToStore,
             defaultModel: $this->normaliseNullable( $this->defaultModel ),
             baseUrl: $this->normaliseNullable( $this->baseUrl ),
         ) );
@@ -341,9 +360,15 @@ class AiSettings extends Component
         $typedApiKey  = $this->apiKey;
         $this->apiKey = null;
 
-        if ( null === $typedApiKey ) {
-            $existing    = $store->load();
-            $typedApiKey = null === $existing ? '' : $existing->apiKey;
+        $typedApiKey ??= $store->reusableApiKey( $this->provider, $this->baseUrl );
+
+        if ( null === $typedApiKey && $this->apiKeyPresent && 'ollama' !== $this->provider ) {
+            $this->toast = [
+                'type'    => 'error',
+                'message' => (string) __( 'Enter the API key again when changing the provider or base URL.' ),
+            ];
+
+            return;
         }
 
         $credentials = new Credentials(

@@ -52,18 +52,15 @@ class TestConnectionController extends AbstractAdminController
             'default_model' => [ 'nullable', 'string', 'max:255' ],
         ] );
 
-        $typedKey = $validated['api_key'] ?? null;
-
-        if ( null === $typedKey ) {
-            $existing = $store->load();
-            $typedKey = null === $existing ? '' : $existing->apiKey;
-        }
+        $provider = (string) $validated['provider'];
+        $baseUrl  = $this->trimOrNull( $validated['base_url'] ?? null );
+        $apiKey   = $validated['api_key'] ?? $store->reusableApiKey( $provider, $baseUrl ) ?? '';
 
         $credentials = new Credentials(
-            provider: (string) $validated['provider'],
-            apiKey: (string) $typedKey,
+            provider: $provider,
+            apiKey: (string) $apiKey,
             defaultModel: $this->trimOrNull( $validated['default_model'] ?? null ),
-            baseUrl: $this->trimOrNull( $validated['base_url'] ?? null ),
+            baseUrl: $baseUrl,
         );
 
         $result = $tester->test( $credentials );
