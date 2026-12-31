@@ -3,7 +3,11 @@
 
 Month-to-date spend for **{{ $month }}** has reached **${{ number_format($spentUsd, 2) }}** — {{ (int) $thresholdPercentage }}% of your **${{ number_format($capUsd, 2) }}** cap.
 
-No agents have been blocked. Runs will continue as normal for the rest of the month.
+@if ( $hardCapEnforced ?? false )
+Once spend reaches the cap, AI features stop until next month. Features marked as critical keep running.
+@else
+The cap is not enforced on this site, so AI features keep running after it is reached.
+@endif
 
 You'll only receive this warning once per calendar month.
 
