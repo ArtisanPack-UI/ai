@@ -19,12 +19,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- The response cache key now includes the provider, base URL and resolved instructions, and runs with tools (from `withTools()` or the `ap.ai.registerTools` filter) skip the cache. Existing cached answers are not reused after the update. (#69)
+- The response cache key now includes the provider, base URL and resolved instructions, and runs that may use tools skip the cache: those with `withTools()`, and every run while a callback is registered on the `ap.ai.registerTools` filter. Existing cached answers are not reused after the update. (#69)
 - Usage is recorded for an answer the provider billed but that could not be decoded.
 - `CostEstimator` prices a provider without a pricing table at the highest known rate and logs a warning, instead of `0.0`. Ollama and providers whose entries are all `0.0` stay free. Costs already recorded are not changed.
 - The Anthropic and OpenAI connection tests use the configured base URL, as agent runs do.
 - Changing the provider on the settings page no longer keeps the previous provider's base URL.
 - The budget warning email could fail to render (`No hint path defined for [mail]`) and so not be delivered. It is now sent as a Markdown mail.
+- The settings page shows the base URL for every provider that has one, so an address that is refused can be corrected.
 - The budget warning email says whether the cap is enforced, instead of always saying that nothing is blocked.
 
 ### Documentation

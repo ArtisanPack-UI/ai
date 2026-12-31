@@ -170,4 +170,5 @@ it( 'refuses a local file whose contents are not an image', function ( string $c
     'text'  => [ 'SETTING=value' ],
     'empty' => [ '' ],
     'svg'   => [ '<svg xmlns="http://www.w3.org/2000/svg"></svg>' ],
+    'wmf'   => [ "\xD7\xCD\xC6\x9A" . str_repeat( "\0", 40 ) ],
 ] );

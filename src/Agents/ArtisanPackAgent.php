@@ -26,6 +26,7 @@ use ArtisanPackUI\Ai\Repositories\AiUsageRepository;
 use ArtisanPackUI\Ai\Support\BudgetSettings;
 use ArtisanPackUI\Ai\Support\FeatureSettings;
 use ArtisanPackUI\Ai\Testing\AiFake;
+use ArtisanPackUI\Hooks\Facades\Filter;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Contracts\Container\Container;
@@ -454,8 +455,8 @@ abstract class ArtisanPackAgent
             : $this->cacheStore( $container );
 
         // A tool's answer depends on live data and on what the current user
-        // may see, so a run with tools neither reads nor writes the cache.
-        if ( null !== $cache && $this->hasEffectiveTools( $credentials, $model, $instructions ) ) {
+        // may see, so a run that may use tools doesn't touch the cache.
+        if ( null !== $cache && $this->mayUseTools() ) {
             $cache = null;
         }
 
@@ -865,31 +866,31 @@ abstract class ArtisanPackAgent
     }
 
     /**
-     * Whether the next prompt would carry tools, from the run itself or from
+     * Whether the next prompt may carry tools, from the run itself or from
      * the `ap.ai.registerTools` filter.
+     *
+     * The filter isn't applied here: it runs once per prompt, and only the
+     * prompter knows its full context (such as the attachment count). So any
+     * callback on it counts, whether or not it adds a tool to this run.
      *
      * @since 1.2.1
      *
-     * @param  Credentials  $credentials   Resolved credentials.
-     * @param  string       $model         Resolved model identifier.
-     * @param  string       $instructions  Resolved instructions.
-     *
      * @return bool
      */
-    protected function hasEffectiveTools( Credentials $credentials, string $model, string $instructions ): bool
+    protected function mayUseTools(): bool
     {
         if ( [] !== $this->tools ) {
             return true;
         }
 
-        $tools = applyFilters( 'ap.ai.registerTools', [], [
-            'provider'     => $credentials->provider,
-            'model'        => $model,
-            'instructions' => $instructions,
-            'attachments'  => 0,
-        ] );
+        $filter = Filter::getFacadeRoot();
 
-        return is_array( $tools ) && [] !== $tools;
+        // Hooks 1.x has no public way to ask for the callbacks of a hook.
+        if ( ! is_object( $filter ) || ! method_exists( $filter, 'collectForDispatch' ) ) {
+            return true;
+        }
+
+        return [] !== ( fn (): array => $this->collectForDispatch( 'ap.ai.registerTools' ) )->call( $filter );
     }
 
     /**

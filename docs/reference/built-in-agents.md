@@ -29,7 +29,7 @@ Any of:
 - a raw base64 string, or a `data:image/...` URI
 - an explicit `[ 'source' => 'path|url|base64', 'value' => string ]` pair
 
-Bytes are never read off disk here — the reference is forwarded to the model provider as-is (Anthropic, OpenAI, and Gemini fetch/upload it for you; Ollama with `llava` reads local paths directly).
+A local file is opened only to check that it contains a raster image; anything else is refused. URLs and base64 strings aren't checked this way. The reference itself is forwarded to the model provider as-is (Anthropic, OpenAI, and Gemini fetch/upload it for you; Ollama with `llava` reads local paths directly).
 
 ### Output
 

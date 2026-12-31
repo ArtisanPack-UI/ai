@@ -153,6 +153,6 @@ it( 'says whether the cap stops AI features', function (): void {
 
     config( [ 'artisanpack.ai.budget.enforce_hard_cap' => true ] );
     ( clone $mail )
-        ->assertSeeInHtml( 'AI features stop until next month' )
+        ->assertSeeInHtml( 'AI features stop making new requests until next month' )
         ->assertDontSeeInHtml( 'No agents have been blocked' );
 } );

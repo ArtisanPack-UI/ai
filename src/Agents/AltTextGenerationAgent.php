@@ -56,6 +56,26 @@ use finfo;
 class AltTextGenerationAgent extends ArtisanPackAgent
 {
     /**
+     * Kinds of local file that may be sent to the provider.
+     *
+     * @since 1.2.1
+     *
+     * @var array<int, string>
+     */
+    protected const RASTER_MIME_TYPES = [
+        'image/avif',
+        'image/bmp',
+        'image/gif',
+        'image/heic',
+        'image/heif',
+        'image/jpeg',
+        'image/png',
+        'image/tiff',
+        'image/webp',
+        'image/x-ms-bmp',
+    ];
+
+    /**
      * {@inheritDoc}
      */
     public string $featureKey = 'ai.alt_text';
@@ -224,9 +244,7 @@ PROMPT;
 
         $mime = ( new finfo( FILEINFO_MIME_TYPE ) )->file( $path );
 
-        return is_string( $mime )
-            && str_starts_with( $mime, 'image/' )
-            && ! str_starts_with( $mime, 'image/svg' );
+        return in_array( $mime, self::RASTER_MIME_TYPES, true );
     }
 
     /**

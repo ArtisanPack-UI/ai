@@ -74,3 +74,23 @@ it( 'counts tools added through the ap.ai.registerTools filter', function (): vo
         removeAllFilters( 'ap.ai.registerTools' );
     }
 } );
+
+it( 'skips the cache for a filter that only adds tools in some contexts, without applying it early', function (): void {
+    $applied = 0;
+
+    addFilter( 'ap.ai.registerTools', function ( array $tools, array $context ) use ( &$applied ): array {
+        $applied++;
+
+        return $context['attachments'] > 0 ? [ ...$tools, 'ImageTool' ] : $tools;
+    } );
+
+    try {
+        expect( ( $this->calls )() )->toBe( 1 );
+        expect( ( $this->calls )() )->toBe( 1 );
+        expect( $applied )->toBe( 0 );
+    } finally {
+        removeAllFilters( 'ap.ai.registerTools' );
+    }
+
+    expect( ( $this->calls )() )->toBe( 0 );
+} );

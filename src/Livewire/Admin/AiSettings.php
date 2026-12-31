@@ -216,8 +216,8 @@ class AiSettings extends Component
     /**
      * Keep the base URL in step with the provider.
      *
-     * The field is only shown for Ollama, so without this a hidden value from
-     * the previous provider would be saved for the new one.
+     * Without this, the previous provider's address would be saved for the
+     * new one.
      *
      * @since 1.2.1
      *
